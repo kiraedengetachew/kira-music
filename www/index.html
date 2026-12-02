@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>KIRA MUSIC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0b0b0f">
+<style>
+:root{--bg:#0b0b0f;--card:#17171f;--card2:#20202b;--tx:#f2f2f7;--mu:#8c8ca0;--p:#8b5cf6;--b:#2f8cff;--g:linear-gradient(135deg,#8b5cf6,#2f8cff);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{--bg:#f4f4f8;--card:#fff;--card2:#e9e9f1;--tx:#15151c;--mu:#6b6b7c}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{height:100%;display:flex;flex-direction:column;max-width:640px;margin:auto}
+main{flex:1;overflow-y:auto;padding:16px 16px 150px}
+h1{font-size:26px;letter-spacing:3px;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:14px}
+h2{font-size:17px;margin:20px 0 10px}
+.row{display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;background:var(--card);margin-bottom:8px;animation:in .3s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.art{width:50px;height:50px;border-radius:10px;flex:none;display:grid;place-items:center;font-weight:700;font-size:20px;color:#fff;overflow:hidden;background-size:cover}
+.art.big{width:min(72vw,300px);height:min(72vw,300px);border-radius:22px;font-size:80px;box-shadow:0 20px 60px #8b5cf655}
+.t{flex:1;min-width:0;cursor:pointer}.t b,.t i{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t i{color:var(--mu);font-size:12.5px;font-style:normal}
+button{font:inherit;color:var(--tx);background:var(--card2);border:0;border-radius:10px;padding:8px 12px;cursor:pointer}
+button.pri{background:var(--g);color:#fff;font-weight:600}
+.ic{background:none;font-size:20px;padding:6px}
+.st{white-space:nowrap}.st span{cursor:pointer;color:var(--mu);font-size:17px}.st span.on{color:#fbbf24}
+input,select{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--card2);border-radius:12px;padding:12px;font:inherit}
+nav{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:auto;display:flex;background:var(--card);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--card2);z-index:5}
+nav button{flex:1;background:none;font-size:11px;color:var(--mu);display:flex;flex-direction:column;gap:2px;align-items:center}nav button.on{color:var(--p)}nav button span{font-size:19px}
+#mini{position:fixed;left:8px;right:8px;max-width:624px;margin:auto;bottom:calc(64px + env(safe-area-inset-bottom,0px));background:var(--card2);border-radius:16px;display:none;align-items:center;gap:10px;padding:8px;z-index:4;box-shadow:0 8px 30px #0006}
+#full{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px 20px;gap:14px;text-align:center;max-width:640px;margin:auto;overflow-y:auto}
+#full.o{display:flex;animation:in .3s}
+#yt{width:100%;aspect-ratio:16/9;border:0;border-radius:16px;display:none}
+.ctl{display:flex;gap:18px;align-items:center}.ctl .ic{font-size:30px}.ctl .play{width:68px;height:68px;border-radius:50%;background:var(--g);color:#fff;font-size:28px}
+input[type=range]{padding:0;accent-color:var(--p)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.chips button{white-space:nowrap}.chips .on{background:var(--g);color:#fff}
+.mu{color:var(--mu);font-size:13px;margin:6px 0}
+.bar{display:flex;gap:8px;margin:8px 0}
+</style></head><body><div id="app"><main id="m"></main></div>
+<div id="mini"></div><div id="full"></div>
+<nav id="nav"></nav><audio id="au"></audio>
+<script>
+const $=s=>document.querySelector(s),au=$('#au');
+let S={lib:[],hist:[],set:{theme:'dark',key:'',gap:6}};
+try{Object.assign(S,JSON.parse(localStorage.kira||'{}'))}catch(e){}
+const save=()=>{try{localStorage.kira=JSON.stringify(S)}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dec=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
+// IndexedDB for local files
+let dbp;const db=()=>dbp||(dbp=new Promise((r,j)=>{try{const q=indexedDB.open('kira',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>j()}catch(e){j()}}));
+const idb=async(m,k,v)=>{const d=await db();return new Promise((r,j)=>{const t=d.transaction('f',m==='get'?'readonly':'readwrite').objectStore('f');const q=m==='get'?t.get(k):m==='put'?t.put(v,k):t.delete(k);q.onsuccess=()=>r(q.result);q.onerror=j})};
+const song=id=>S.lib.find(x=>x.id===id);
+const hue=s=>[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
+const art=(s,c='')=>{const bg=`linear-gradient(135deg,hsl(${hue(s.title)},70%,45%),hsl(${(hue(s.title)+60)%360},80%,35%))`;
+ return `<div class="art ${c}" style="background:${s.thumb?`url('${esc(s.thumb)}') center/cover,`:''}${bg}">${s.thumb?'':esc(s.title[0]||'♪').toUpperCase()}</div>`};
+const stars=s=>`<span class="st">${[1,2,3,4,5].map(n=>`<span class="${n<=s.rating?'on':''}" onclick="rate('${s.id}',${n})">★</span>`).join('')}</span>`;
+let tab='home',cur=null,playing=false,sel='1990s',recCache={};
+const tabs=[['home','⌂','Home'],['search','⌕','Search'],['rec','✦','Discover'],['pl','♫','Playlist'],['set','⚙','Settings']];
+function nav(){$('#nav').innerHTML=tabs.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="go('${t[0]}')"><span>${t[1]}</span>${t[2]}</button>`).join('')}
+function go(t){tab=t;nav();render();$('#m').scrollTop=0}
+function applyTheme(){document.documentElement.dataset.theme=S.set.theme}
+function rate(id,n){const s=song(id);s.rating=s.rating===n?0:n;save();render();mini();refull()}
+function fav(id){const s=song(id);s.fav=!s.fav;save();render();refull()}
+function refull(){if(!$('#full').classList.contains('o'))return;const s=song(cur);if(s&&s.type==='yt'){const e=$('#full .st');if(e){e.outerHTML=stars(s);$('#full .st').querySelectorAll('span').forEach(x=>x.style.fontSize='32px')}}else full()}
+function rowH(s,extra=''){return `<div class="row">${art(s)}<div class="t" onclick="play('${s.id}')"><b>${esc(s.title)}</b><i>${esc(s.artist)}${s.plays?' · '+s.plays+' plays':''}</i></div>${stars(s)}<button class="ic" onclick="fav('${s.id}')">${s.fav?'💜':'🤍'}</button>${extra}</div>`}
+function list(a,empty){return a.length?a.map(s=>rowH(s)).join(''):`<p class="mu">${empty}</p>`}
+function render(){const m=$('#m');({home,search,rec,pl,set}[tab])(m)}
+function home(m){const rid=[...new Set(S.hist.slice().reverse())].slice(0,8).map(song).filter(Boolean);
+ m.innerHTML=`<h1>KIRA MUSIC</h1><button class="pri" style="width:100%;padding:14px" onclick="next(true)">▶ Smart shuffle my library</button>
+ <h2>Recently played</h2>${list(rid,'Nothing played yet. Import MP3s in Playlist or search YouTube.')}
+ <h2>Favorites</h2>${list(S.lib.filter(s=>s.fav).slice(0,8),'Tap the heart on a song to add favorites.')}
+ <h2>Highest rated</h2>${list(S.lib.filter(s=>s.rating>=4).sort((a,b)=>b.rating-a.rating).slice(0,8),'Rate songs 4 or 5 stars to see them here.')}`}
+// ---------- YouTube ----------
+async function yt(kind,q,order){const k=S.set.key;if(!k)throw new Error('Add your YouTube API key in Settings first.');
+ const base='https://www.googleapis.com/youtube/v3/';let u;
+ if(kind==='trend')u=`${base}videos?part=snippet&chart=mostPopular&videoCategoryId=10&maxResults=12&key=${k}`;
+ else u=`${base}search?part=snippet&type=video&videoCategoryId=10&maxResults=12&order=${order||'relevance'}&q=${encodeURIComponent(q)}&key=${k}`;
+ const r=await fetch(u),j=await r.json();if(j.error)throw new Error(j.error.message);
+ return j.items.map(i=>({id:'y'+(i.id.videoId||i.id),vid:i.id.videoId||i.id,title:dec(i.snippet.title),artist:dec(i.snippet.channelTitle),thumb:(i.snippet.thumbnails.medium||i.snippet.thumbnails.default).url,type:'yt'}))}
+let res={};
+function ytRows(key){return (res[key]||[]).map((r,i)=>`<div class="row">${art(r)}<div class="t" onclick="addPlay('${key}',${i})"><b>${esc(r.title)}</b><i>${esc(r.artist)}</i></div><button onclick="addLib('${key}',${i})">${song(r.id)?'✓':'+ Add'}</button></div>`).join('')}
+function addLib(k,i){const r=res[k][i];if(!song(r.id)){S.lib.push({...r,rating:0,plays:0,fav:false,added:Date.now()});save()}if(tab!=='home')render()}
+function addPlay(k,i){addLib(k,i);play(res[k][i].id)}
+async function run(key,box,args){const el=$('#'+box);el.innerHTML='<p class="mu">Loading…</p>';
+ try{res[key]=await yt(...args);el.innerHTML=ytRows(key)||'<p class="mu">No results.</p>'}catch(e){el.innerHTML=`<p class="mu">${esc(e.message)}</p>`}}
+function search(m){m.innerHTML=`<h1>Search</h1><div class="bar"><input id="q" placeholder="Songs or artists on YouTube" onkeydown="if(event.key==='Enter')doS()"><button class="pri" onclick="doS()">Go</button></div><div id="sr"><p class="mu">Playback uses the official YouTube embedded player. Results need an API key (Settings).</p></div>`}
+function doS(){const q=$('#q').value.trim();if(q)run('s','sr',['s',q])}
+// ---------- Recommendations ----------
+function prefs(){const a={};S.lib.forEach(s=>{if(s.rating||s.plays){a[s.artist]=(a[s.artist]||0)+(s.rating?s.rating-2.5:0)+s.plays*.3}});
+ return Object.entries(a).sort((x,y)=>y[1]-x[1])}
+function rec(m){const p=prefs(),top=p[0]?.[0],ts=S.lib.filter(s=>s.rating>=4).sort((a,b)=>b.rating-a.rating)[0];
+ const dec_=['1960s','1970s','1980s','1990s','2000s','2010s','2020s'];
+ m.innerHTML=`<h1>Discover</h1><p class="mu">${p.length?'Your taste so far: '+esc(p.slice(0,3).map(x=>x[0]).join(', ')):'Rate songs and listen to teach KIRA your taste.'}</p>
+ <div class="chips"><button onclick="run('a','rc',['s','artists similar to '+${JSON.stringify(top||'popular music')}])">Similar artists</button>
+ <button onclick="run('a','rc',['s',${JSON.stringify((ts?ts.title:'popular')+' similar songs')}])">Similar songs</button>
+ <button onclick="run('a','rc',['trend'])">Trending</button>
+ <button onclick="run('a','rc',['s','official music video','viewCount'])">Most viewed</button>
+ <button onclick="run('a','rc',['s',${JSON.stringify((top||'')+' underrated hidden gems')}])">Hidden gems</button></div>
+ <h2>By decade</h2><div class="chips">${dec_.map(d=>`<button class="${sel===d?'on':''}" onclick="sel='${d}';run('a','rc',['s','best songs of the '+sel]);rec($('#m'))">${d}</button>`).join('')}</div>
+ <div id="rc">${res.a?ytRows('a'):'<p class="mu">Pick a category above.</p>'}</div>`}
+// ---------- Playlist ----------
+function pl(m){m.innerHTML=`<h1>My Playlist</h1><div class="bar"><button class="pri" style="flex:1" onclick="next(true)">▶ Smart shuffle</button><button style="flex:1" onclick="$('#imp').click()">⬆ Import MP3</button></div>
+ <input id="imp" type="file" accept="audio/*" multiple hidden onchange="imp(this.files)">
+ <p class="mu">Ratings set how often songs appear: 5★ plays about 16× more than 1★. Recently played songs are skipped.</p>
+ ${list(S.lib.slice().sort((a,b)=>b.rating-a.rating),'Your library is empty.')}`}
+async function imp(fs){for(const f of fs){const id='l'+Date.now()+Math.random().toString(36).slice(2,6);
+ try{await idb('put',id,f);S.lib.push({id,type:'local',title:f.name.replace(/\.[^.]+$/,''),artist:'Local file',rating:0,plays:0,fav:false,added:Date.now()})}catch(e){alert('Could not store '+f.name)}}
+ save();render()}
+// ---------- Smart shuffle ----------
+const W=[3,1,2,4,8,16];
+function pick(){const rec_=S.hist.slice(-S.set.gap);let pool=S.lib.filter(s=>!rec_.includes(s.id));if(!pool.length)pool=S.lib.filter(s=>s.id!==cur);if(!pool.length)pool=S.lib;
+ if(!pool.length)return null;const w=pool.map(s=>W[s.rating]*(s.id===cur?.1:1)*(s.fav?1.3:1)/(1+s.plays*.05));
+ let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[0]}
+function next(){const s=pick();if(s)play(s.id);else alert('Add or import some songs first.')}
+function prev(){const h=S.hist.slice(0,-1);const id=h[h.length-1];if(id){S.hist=h.slice(0,-1);play(id)}}
+let url;
+async function play(id){const s=song(id);if(!s)return;cur=id;s.plays++;s.last=Date.now();S.hist.push(id);S.hist=S.hist.slice(-300);save();
+ au.pause();$('#yt')&&($('#yt').src='');
+ if(s.type==='local'){try{const b=await idb('get',id);url&&URL.revokeObjectURL(url);url=URL.createObjectURL(b);au.src=url;await au.play();playing=true}catch(e){playing=false}}
+ full(true);mini();if(s.type==='yt'){const f=$('#yt');f.style.display='block';f.src=`https://www.youtube-nocookie.com/embed/${s.vid}?autoplay=1&playsinline=1&enablejsapi=1`;playing=true;
+  f.onload=()=>f.contentWindow.postMessage(JSON.stringify({event:'listening'}),'*')}
+ if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist});
+ render()}
+addEventListener('message',e=>{try{const d=JSON.parse(e.data);if(d.event==='onStateChange'&&d.info===0)next();if(d.info&&d.info.playerState===0)next()}catch(_){}});
+au.onended=()=>next();au.onplay=()=>{playing=true;mini();ptn()};au.onpause=()=>{playing=false;mini();ptn()};
+au.ontimeupdate=()=>{const r=$('#sk');if(r&&au.duration){r.max=au.duration;r.value=au.currentTime}};
+function ptn(){const b=$('#pp');if(b)b.textContent=playing?'❚❚':'▶'}
+function toggle(){const s=song(cur);if(!s)return;if(s.type==='local'){au.paused?au.play():au.pause()}else{$('#yt').contentWindow.postMessage(JSON.stringify({event:'command',func:playing?'pauseVideo':'playVideo',args:[]}),'*');playing=!playing;mini();ptn()}}
+function mini(){const s=song(cur),el=$('#mini');if(!s){el.style.display='none';return}el.style.display='flex';
+ el.innerHTML=`${art(s)}<div class="t" onclick="full(true)"><b>${esc(s.title)}</b><i>${esc(s.artist)}</i></div><button class="ic" onclick="toggle()">${playing?'❚❚':'▶'}</button><button class="ic" onclick="next()">⏭</button>`}
+function full(open){const s=song(cur),el=$('#full');if(!s)return;if(open)el.classList.add('o');
+ const keep=$('#yt')&&$('#yt').src&&s.type==='yt'&&!open?$('#yt').src:'';
+ el.innerHTML=`<div style="width:100%;text-align:left"><button class="ic" onclick="$('#full').classList.remove('o')">⌄ Close</button></div>
+ ${s.type==='yt'?'':art(s,'big')}<iframe id="yt" allow="autoplay; encrypted-media" allowfullscreen style="${s.type==='yt'?'display:block':''}"></iframe>
+ <div><h2 style="margin:0">${esc(s.title)}</h2><div class="mu">${esc(s.artist)}</div></div>${stars(s).replace('17px','30px')}
+ ${s.type==='local'?`<input type="range" id="sk" min="0" value="${au.currentTime||0}" max="${au.duration||1}" oninput="au.currentTime=this.value">`:''}
+ <div class="ctl"><button class="ic" onclick="prev()">⏮</button><button class="ic play" id="pp" onclick="toggle()">${playing?'❚❚':'▶'}</button><button class="ic" onclick="next()">⏭</button></div>
+ <button onclick="fav('${s.id}')">${s.fav?'💜 Favorited':'🤍 Add to favorites'}</button>`;
+ el.querySelectorAll('.st span').forEach(x=>x.style.fontSize='32px');
+ if(keep){const f=$('#yt');f.src=keep}}
+// ---------- Settings ----------
+function set(m){m.innerHTML=`<h1>Settings</h1><h2>Theme</h2><div class="bar"><button class="${S.set.theme==='dark'?'pri':''}" style="flex:1" onclick="S.set.theme='dark';save();applyTheme();render()">Dark</button><button class="${S.set.theme==='light'?'pri':''}" style="flex:1" onclick="S.set.theme='light';save();applyTheme();render()">Light</button></div>
+ <h2>YouTube API key</h2><input id="k" value="${esc(S.set.key)}" placeholder="Paste key (YouTube Data API v3)" onchange="S.set.key=this.value.trim();save()">
+ <p class="mu">Optional. Needed only for search and discovery. Local music works without it.</p>
+ <h2>Playlist settings</h2><p class="mu">Don't repeat a song within the last <b id="gv">${S.set.gap}</b> plays</p><input type="range" min="0" max="30" value="${S.set.gap}" oninput="S.set.gap=+this.value;$('#gv').textContent=this.value;save()">
+ <h2>Library (${S.lib.length})</h2><div class="bar"><button onclick="clr(0)">Clear history</button><button onclick="clr(1)">Reset ratings</button><button onclick="clr(2)">Delete all</button></div>
+ ${S.lib.map(s=>rowH(s,`<button class="ic" onclick="del('${s.id}')">🗑</button>`)).join('')}`}
+function clr(n){if(!confirm('Are you sure?'))return;if(n===0){S.hist=[];S.lib.forEach(s=>s.plays=0)}if(n===1)S.lib.forEach(s=>s.rating=0);if(n===2){S.lib.forEach(s=>s.type==='local'&&idb('del',s.id));S.lib=[];S.hist=[];cur=null;au.pause();mini()}save();render()}
+function del(id){if(song(id).type==='local')idb('del',id);S.lib=S.lib.filter(s=>s.id!==id);if(cur===id){cur=null;au.pause();mini()}save();render()}
+applyTheme();nav();render();
+</script></body></html>
